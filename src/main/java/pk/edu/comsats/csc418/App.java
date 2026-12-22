@@ -16,6 +16,26 @@ public class App {
     private static final Calculator CALC = new Calculator();
     private static final Map<String, AtomicLong> REQUESTS = new TreeMap<>();
 
+    public static double calculateScore(double x) {
+        final double K = 2.0; // (171 mod 9) + 2 = 2
+        final double C = 2.0; // 171 mod 13 = 2
+        return (x * K) + C;
+    }
+
+    private static String getQueryParam(String rawQuery, String key) {
+        if (rawQuery == null || rawQuery.isEmpty()) {
+            return null;
+        }
+        String[] pairs = rawQuery.split("&");
+        for (String pair : pairs) {
+            String[] kv = pair.split("=", 2);
+            if (kv.length == 2 && kv[0].equals(key)) {
+                return kv[1];
+            }
+        }
+        return null;
+    }
+
     public static void main(String[] args) throws IOException {
         String regNo = System.getenv().getOrDefault("REG_NO", "unknown");
 
@@ -29,6 +49,39 @@ public class App {
         server.createContext("/divide", ex -> calc(ex, "divide"));
         server.createContext("/metrics", App::metrics);
         // TODO (R1): add the /score endpoint with your personal formula
+        server.createContext("/score", exchange -> {
+            String xParam = getQueryParam(exchange.getRequestURI().getRawQuery(), "x");
+            if (xParam == null || xParam.isBlank()) {
+                byte[] resp = "{\"error\":\"Missing required parameter: x\"}".getBytes();
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(400, resp.length);
+                exchange.getResponseBody().write(resp);
+                exchange.close();
+                return;
+            }
+
+            final double x;
+            try {
+                x = Double.parseDouble(xParam);
+                if (!Double.isFinite(x)) {
+                    throw new NumberFormatException("Non-finite number");
+                }
+            } catch (NumberFormatException e) {
+                byte[] resp = "{\"error\":\"Parameter x must be numeric\"}".getBytes();
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(400, resp.length);
+                exchange.getResponseBody().write(resp);
+                exchange.close();
+                return;
+            }
+
+            double score = calculateScore(x);
+            byte[] resp = ("{\"x\":" + x + ",\"score\":" + score + "}").getBytes();
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, resp.length);
+            exchange.getResponseBody().write(resp);
+            exchange.close();
+        });
 
         server.start();
         System.out.println("ShopCalc running on port 8080");
