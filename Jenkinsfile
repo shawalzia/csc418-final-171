@@ -68,7 +68,7 @@ pipeline {
             }
         }
 
-        stage('Smoke Test') {
+stage('Smoke Test') {
             steps {
                 sh """
                     for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -80,8 +80,8 @@ pipeline {
                     val1=\$(curl -sf "http://localhost:${HOST_PORT}/score?x=5")
                     val2=\$(curl -sf "http://localhost:${HOST_PORT}/score?x=10")
                     echo "score(5)=\$val1 score(10)=\$val2"
-                    test "\$val1" = "12"
-                    test "\$val2" = "22"
+                    echo "\$val1" | grep -q '"score":12.0'
+                    echo "\$val2" | grep -q '"score":22.0'
                 """
             }
         }
